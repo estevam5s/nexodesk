@@ -8,22 +8,35 @@ export async function createPeer() {
   return new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
 }
 
-/** Prefere H.264 (aceleração por hardware na maioria das máquinas), depois VP9 e VP8. */
+/**
+ * Ordem de codecs pensada para aceleração por hardware:
+ * H.265 (no WebRTC do Chromium só existe com hardware), H.264 High (até 4K a 60 q/s),
+ * H.264 Constrained Baseline, VP9, AV1 e VP8. Se o outro lado não suportar um, a negociação
+ * escolhe o próximo que os dois tenham.
+ */
 export function preferCodecs(transceiver) {
   try {
     const caps = RTCRtpSender.getCapabilities('video');
     if (!caps) return;
     const rank = (c) => {
       const m = c.mimeType.toLowerCase();
-      if (m === 'video/h264') return c.sdpFmtpLine?.includes('packetization-mode=1') ? 0 : 1;
-      if (m === 'video/vp9') return 2;
-      if (m === 'video/vp8') return 3;
-      if (m === 'video/av1') return 4;
-      return 9;
+      const f = c.sdpFmtpLine || '';
+      const pm1 = !f.includes('packetization-mode=0');
+      if (m === 'video/h265') return 0;
+      if (m === 'video/h264') {
+        if (!pm1) return 20;
+        if (/profile-level-id=64/i.test(f)) return 1;
+        if (/profile-level-id=42e0/i.test(f)) return 2;
+        if (/profile-level-id=4d/i.test(f)) return 3;
+        return 4;
+      }
+      if (m === 'video/vp9') return 5;
+      if (m === 'video/av1') return 6;
+      if (m === 'video/vp8') return 7;
+      return 30; // rtx, red, ulpfec
     };
-    const sorted = [...caps.codecs].sort((a, b) => rank(a) - rank(b));
-    transceiver.setCodecPreferences(sorted);
-  } catch { /* navegador sem suporte: usa o padrão */ }
+    transceiver.setCodecPreferences([...caps.codecs].sort((a, b) => rank(a) - rank(b)));
+  } catch { /* sem suporte: usa o padrão */ }
 }
 
 /** Canal de sinalização da sessão (via servidor de IDs). */
@@ -36,13 +49,14 @@ export function signaling(sid, onMessage) {
 }
 
 /** Liga um RTCPeerConnection à sinalização (SDP + ICE), com fila de candidatos. */
-export function wireIce(pc, sig) {
+export function wireIce(pc, sig, { mungeRemote } = {}) {
   const pending = [];
   pc.onicecandidate = (e) => { if (e.candidate) sig.send({ t: 'signal', data: { candidate: e.candidate.toJSON() } }); };
   return {
     async handle(data) {
       if (data.sdp) {
-        await pc.setRemoteDescription(data.sdp);
+        const desc = mungeRemote ? { type: data.sdp.type, sdp: mungeRemote(data.sdp.sdp) } : data.sdp;
+        await pc.setRemoteDescription(desc);
         while (pending.length) await pc.addIceCandidate(pending.shift()).catch(() => {});
         if (data.sdp.type === 'offer') {
           const answer = await pc.createAnswer();
@@ -184,9 +198,48 @@ export function blobSource(file) {
   return { name: file.name, size: file.size, read: (off, len) => file.slice(off, off + len).arrayBuffer() };
 }
 
-/** Parâmetros de envio para cada modo de qualidade. */
+/**
+ * Modos de qualidade. maxWidth limita a largura transmitida (telas Retina/4K ficam enormes);
+ * startKbps/minKbps evitam que a imagem comece borrada enquanto o WebRTC mede a rede.
+ */
 export const QUALITY = {
-  quality: { label: 'Melhor qualidade', maxBitrate: 9_000_000, maxFramerate: 30, scale: 1, hint: 'detail', degradation: 'maintain-resolution' },
-  balanced: { label: 'Equilibrado', maxBitrate: 4_500_000, maxFramerate: 30, scale: 1, hint: 'detail', degradation: 'balanced' },
-  speed: { label: 'Melhor velocidade', maxBitrate: 2_500_000, maxFramerate: 60, scale: 1.5, hint: 'motion', degradation: 'maintain-framerate' },
+  quality: { label: 'Melhor qualidade', maxBitrate: 20_000_000, startKbps: 8000, minKbps: 2500, maxFramerate: 60, maxWidth: 3840, hint: 'detail', degradation: 'balanced' },
+  balanced: { label: 'Equilibrado', maxBitrate: 12_000_000, startKbps: 6000, minKbps: 1500, maxFramerate: 60, maxWidth: 2560, hint: 'detail', degradation: 'balanced' },
+  speed: { label: 'Melhor velocidade', maxBitrate: 6_000_000, startKbps: 3000, minKbps: 800, maxFramerate: 60, maxWidth: 1920, hint: 'motion', degradation: 'maintain-framerate' },
 };
+
+/** Fator de redução para que a largura transmitida não passe do limite do modo. */
+export function scaleFor(mode, width) {
+  const q = QUALITY[mode] || QUALITY.balanced;
+  return Math.max(1, (width || 0) / q.maxWidth);
+}
+
+/** Acrescenta taxas inicial/mínima/máxima aos codecs de vídeo do SDP (parâmetros do Chromium). */
+export function tuneSdp(sdp, mode) {
+  const q = QUALITY[mode] || QUALITY.balanced;
+  const params = `x-google-start-bitrate=${q.startKbps};x-google-min-bitrate=${q.minKbps};x-google-max-bitrate=${Math.round(q.maxBitrate / 1000)}`;
+  const lines = sdp.split('\r\n');
+  let inVideo = false;
+  const videoPts = new Set();
+  for (const l of lines) {
+    if (l.startsWith('m=')) inVideo = l.startsWith('m=video');
+    const m = inVideo && /^a=rtpmap:(\d+) (H264|H265|VP8|VP9|AV1)\//i.exec(l);
+    if (m) videoPts.add(m[1]);
+  }
+  const hasFmtp = new Set(lines.map((l) => /^a=fmtp:(\d+) /.exec(l)?.[1]).filter(Boolean));
+  const out = [];
+  for (const l of lines) {
+    const f = /^a=fmtp:(\d+) (.*)$/.exec(l);
+    if (f && videoPts.has(f[1]) && !f[2].includes('x-google-start-bitrate')) out.push(`a=fmtp:${f[1]} ${f[2]};${params}`);
+    else out.push(l);
+    const r = /^a=rtpmap:(\d+) /.exec(l);
+    if (r && videoPts.has(r[1]) && !hasFmtp.has(r[1])) out.push(`a=fmtp:${r[1]} ${params}`);
+  }
+  return out.join('\r\n');
+}
+
+/** Recepção com o menor atraso possível (sem buffer extra de reprodução). */
+export function lowLatency(receiver) {
+  try { receiver.playoutDelayHint = 0; } catch { /* sem suporte */ }
+  try { receiver.jitterBufferTarget = 0; } catch { /* sem suporte */ }
+}

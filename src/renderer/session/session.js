@@ -1,7 +1,7 @@
 // Computador que ACESSA: vê a tela remota, controla e troca arquivos.
 import { icon, osIcon, osLabel } from '../shared/icons.js';
 import { $, $$, esc, fmtId, fmtBytes, toast, PERMS, nexo } from '../shared/util.js';
-import { createPeer, signaling, wireIce, FileChannel, pathSource, blobSource, QUALITY } from '../shared/rtc.js';
+import { createPeer, signaling, wireIce, FileChannel, pathSource, blobSource, QUALITY, lowLatency } from '../shared/rtc.js';
 
 const q = new URLSearchParams(location.search);
 const sid = q.get('sid');
@@ -29,7 +29,8 @@ const st = {
 };
 let info = null;
 let pc = null; let wire = null; let remoteStream = null;
-let chInput = null; let chMeta = null; let files = null;
+let chInput = null; let chPointer = null; let chMeta = null; let files = null;
+let relayWarned = false;
 let recorder = null; let recChunks = [];
 let statsInt = null; let lastBytes = 0; let lastTs = 0; let lastFrames = 0;
 let reqSeq = 0;
@@ -318,8 +319,10 @@ async function onSig(msg) {
 
 async function startViewer() {
   pc = await createPeer();
+  globalThis.__nexoPc = pc; // diagnóstico (DevTools)
   wire = wireIce(pc, sig);
   pc.ontrack = (e) => {
+    lowLatency(e.receiver);
     remoteStream = e.streams[0] || new MediaStream([e.track]);
     if (video.srcObject !== remoteStream) video.srcObject = remoteStream;
     if (e.track.kind === 'audio') { st.hasAudio = true; renderChips(); }
@@ -328,6 +331,7 @@ async function startViewer() {
   pc.ondatachannel = (e) => {
     const ch = e.channel;
     if (ch.label === 'input') chInput = ch;
+    if (ch.label === 'pointer') chPointer = ch;
     if (ch.label === 'meta') { chMeta = ch; ch.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } onMeta(m); }; }
     if (ch.label === 'file') {
       files = new FileChannel(ch, {
@@ -432,12 +436,20 @@ function norm(e) {
 
 const canControl = () => st.phase === 'active' && st.perms.control && chInput && chInput.readyState === 'open';
 const sendInput = (evt) => { if (canControl()) chInput.send(JSON.stringify(evt)); };
+/** Movimentos vão pelo canal sem reenvio; com o computador acessado em versão antiga, pelo canal normal. */
+const sendMove = (evt) => {
+  if (!canControl()) return;
+  if (chPointer && chPointer.readyState === 'open') {
+    if (chPointer.bufferedAmount > 64 * 1024) return; // rede congestionada: descarta este movimento
+    chPointer.send(JSON.stringify(evt));
+  } else chInput.send(JSON.stringify(evt));
+};
 
 let movePending = null;
 video.addEventListener('mousemove', (e) => {
   const p = norm(e);
   if (!p || !p.inside) return;
-  if (!movePending) requestAnimationFrame(() => { if (movePending) sendInput({ k: 'move', x: movePending.x, y: movePending.y }); movePending = null; });
+  if (!movePending) requestAnimationFrame(() => { if (movePending) sendMove({ k: 'move', x: movePending.x, y: movePending.y }); movePending = null; });
   movePending = p;
 });
 video.addEventListener('mousedown', (e) => {
@@ -690,6 +702,10 @@ async function updateStats() {
   }
   lastBytes = inb.bytesReceived; lastTs = inb.timestamp; lastFrames = inb.framesDecoded;
   const relay = local?.candidateType === 'relay' || remoteC?.candidateType === 'relay';
+  if (relay && !relayWarned && pair) {
+    relayWarned = true;
+    toast('A rede bloqueou a conexão direta e a sessão está passando pelo servidor intermediário. O mouse pode ficar mais lento.', 'error', 9000);
+  }
   const rows = [
     ['Resolução', inb.frameWidth ? `${inb.frameWidth}x${inb.frameHeight}` : '-'],
     ['Quadros/s', fps || '-'],
@@ -710,7 +726,7 @@ function cleanup() {
   if (recorder) stopRecording();
   releaseAll();
   try { pc?.close(); } catch { /* ignore */ }
-  pc = null; chInput = null; chMeta = null;
+  pc = null; chInput = null; chPointer = null; chMeta = null;
   video.srcObject = null;
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "nexodesk",
   "productName": "NexoDesk",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Acesso remoto entre Windows e macOS",
   "main": "src/main/main.js",
   "author": "estevam5s",

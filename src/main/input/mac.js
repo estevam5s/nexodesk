@@ -16,6 +16,7 @@ const CGEventSetFlags = cg.func('void CGEventSetFlags(void *event, uint64_t flag
 const CGEventSetIntegerValueField = cg.func('void CGEventSetIntegerValueField(void *event, uint32_t field, int64_t value)');
 const CGEventSourceCreate = cg.func('void *CGEventSourceCreate(int32_t state)');
 const CFRelease = cf.func('void CFRelease(void *cf)');
+const CGEventSourceSetLocalEventsSuppressionInterval = cg.func('void CGEventSourceSetLocalEventsSuppressionInterval(void *source, double seconds)');
 
 const kCGHIDEventTap = 0;
 const kCGEventSourceStateHIDSystemState = 1;
@@ -27,6 +28,8 @@ const T = {
 };
 
 const source = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+// Padrão do macOS: ignora o mouse físico por 0,25 s depois de cada evento sintético. Zera isso.
+if (source) CGEventSourceSetLocalEventsSuppressionInterval(source, 0);
 const held = new Set();      // botões pressionados: 0 esq, 1 dir, 2 meio
 const mods = new Set();      // modificadores pressionados
 let last = { x: 0, y: 0 };

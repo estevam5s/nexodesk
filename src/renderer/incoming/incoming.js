@@ -1,7 +1,7 @@
 // Computador ACESSADO: pedido de acesso, permissões ao vivo e transmissão da tela.
 import { icon, logo, osIcon, osLabel } from '../shared/icons.js';
 import { $, $$, esc, fmtId, fmtBytes, fmtDuration, PERMS, switchHtml, nexo } from '../shared/util.js';
-import { createPeer, preferCodecs, signaling, wireIce, FileChannel, pathSource, QUALITY } from '../shared/rtc.js';
+import { createPeer, preferCodecs, signaling, wireIce, FileChannel, pathSource, QUALITY, scaleFor, tuneSdp } from '../shared/rtc.js';
 
 const q = new URLSearchParams(location.search);
 const sid = q.get('sid');
@@ -17,7 +17,7 @@ let info = null;
 let perms = {};
 let phase = 'request';
 let pc = null; let wire = null; let stream = null; let videoSender = null; let audioTrack = null;
-let chInput = null; let chMeta = null; let files = null;
+let chInput = null; let chPointer = null; let chMeta = null; let files = null;
 let sources = []; let current = null;
 let quality = 'balanced';
 let startedAt = 0; let timerInt = null; let statsInt = null;
@@ -165,7 +165,8 @@ async function startHost() {
   stream = await capture(current, audioSupported);
 
   pc = await createPeer();
-  wire = wireIce(pc, sig);
+  globalThis.__nexoPc = pc; // diagnóstico (DevTools)
+  wire = wireIce(pc, sig, { mungeRemote: (sdp) => tuneSdp(sdp, quality) });
 
   const vTrack = stream.getVideoTracks()[0];
   vTrack.contentHint = QUALITY[quality].hint;
@@ -179,15 +180,20 @@ async function startHost() {
   }
 
   chInput = pc.createDataChannel('input', { ordered: true });
+  // Movimento do mouse: sem reenvio e sem ordem. Um movimento perdido é substituído pelo próximo,
+  // em vez de travar os seguintes esperando o reenvio.
+  chPointer = pc.createDataChannel('pointer', { ordered: false, maxRetransmits: 0 });
   chMeta = pc.createDataChannel('meta', { ordered: true });
   const chFile = pc.createDataChannel('file', { ordered: true });
 
-  chInput.onmessage = (e) => {
+  const onInput = (e) => {
     if (!perms.control) return;
     let evt; try { evt = JSON.parse(e.data); } catch { return; }
     evt.d = current.displayId;
     nexo.send('input', sid, evt);
   };
+  chInput.onmessage = onInput;
+  chPointer.onmessage = onInput;
   chMeta.onopen = () => sendMeta({ type: 'hello', perms, displays: sources.map(pubSource), current: current.displayId, name: info.me.name, os: myOs, audio: !!audioTrack, quality });
   chMeta.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMeta(m); };
 
@@ -218,7 +224,7 @@ async function startHost() {
   };
 
   const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
+  await pc.setLocalDescription({ type: 'offer', sdp: tuneSdp(offer.sdp, quality) });
   sig.send({ t: 'signal', data: { sdp: pc.localDescription.toJSON() } });
 }
 
@@ -308,7 +314,9 @@ async function applyQuality(mode) {
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = q2.maxBitrate;
     p.encodings[0].maxFramerate = q2.maxFramerate;
-    p.encodings[0].scaleResolutionDownBy = q2.scale;
+    p.encodings[0].scaleResolutionDownBy = scaleFor(mode, current?.width);
+    p.encodings[0].networkPriority = 'high';
+    p.encodings[0].priority = 'high';
     p.degradationPreference = q2.degradation;
     await videoSender.setParameters(p);
   } catch (e) { console.warn('qualidade', e); }
