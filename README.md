@@ -66,3 +66,7 @@ visto) e **Acessibilidade** (para ser controlado). Depois feche e abra o app.
   o NexoDesk como administrador.
 - Áudio do computador acessado só no Windows.
 - Para baixar uma pasta inteira, compacte antes.
+
+## Licença
+
+Gratuito, sob a licença MIT. Veja o arquivo `LICENSE`.

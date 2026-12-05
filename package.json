@@ -5,8 +5,10 @@
   "description": "Acesso remoto entre Windows e macOS",
   "main": "src/main/main.js",
   "author": "estevam5s",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
+  "repository": "github:estevam5s/nexodesk",
+  "homepage": "https://github.com/estevam5s/nexodesk",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
