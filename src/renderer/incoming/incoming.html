@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:">
+  <title>NexoDesk - Pedido de acesso</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="incoming.css">
+</head>
+<body>
+  <header class="bar drag"><span id="brand"></span><span id="phase">Pedido de acesso</span></header>
+  <section class="who">
+    <div class="avatar" id="avatar"></div>
+    <div>
+      <div class="who-name" id="whoName"></div>
+      <div class="who-id" id="whoId"></div>
+    </div>
+    <span class="timer" id="timer" hidden></span>
+  </section>
+  <p class="lead" id="lead"></p>
+
+  <section class="perms" id="perms"></section>
+
+  <section class="live" id="live" hidden>
+    <div class="live-tabs">
+      <button data-ltab="chat" class="active" id="ltChat"></button>
+      <button data-ltab="files" id="ltFiles"></button>
+      <button data-ltab="info" id="ltInfo"></button>
+    </div>
+    <div class="live-body" id="liveChat">
+      <div class="chat-log" id="chatLog"><div class="chat-empty">As mensagens da sessão aparecem aqui.</div></div>
+      <form class="chat-form" id="chatForm"><input class="input" id="chatIn" placeholder="Mensagem" autocomplete="off" maxlength="2000"><button class="icon-btn" id="chatSend" title="Enviar"></button></form>
+    </div>
+    <div class="live-body" id="liveFiles" hidden><div class="xfers" id="xfers"><div class="chat-empty">Arquivos enviados e baixados aparecem aqui.</div></div></div>
+    <div class="live-body" id="liveInfo" hidden><dl class="stats" id="stats"></dl></div>
+  </section>
+
+  <footer class="actions" id="actions"></footer>
+  <script type="module" src="incoming.js"></script>
+</body>
+</html>

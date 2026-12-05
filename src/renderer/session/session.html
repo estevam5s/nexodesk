@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:">
+  <title>NexoDesk - Sessão</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="session.css">
+</head>
+<body>
+  <header class="toolbar drag" id="toolbar">
+    <div class="peer-tab" id="peerTab"></div>
+    <div class="chips" id="chips"></div>
+    <div class="spacer"></div>
+    <div class="tools" id="tools">
+      <div class="dd"><button class="tbtn" id="bMon" title="Monitor"></button><div class="dd-menu" id="mMon" hidden></div></div>
+      <div class="dd"><button class="tbtn" id="bQual" title="Qualidade"></button><div class="dd-menu" id="mQual" hidden></div></div>
+      <button class="tbtn" id="bFit" title="Ajustar à janela / tamanho original"></button>
+      <button class="tbtn" id="bFull" title="Tela cheia (F11)"></button>
+      <div class="dd"><button class="tbtn" id="bKeys" title="Teclado e atalhos"></button><div class="dd-menu wide" id="mKeys" hidden></div></div>
+      <button class="tbtn" id="bClip" title="Sincronizar área de transferência"></button>
+      <button class="tbtn" id="bShot" title="Capturar imagem da tela"></button>
+      <button class="tbtn" id="bRec" title="Gravar sessão"></button>
+      <span class="vsep"></span>
+      <button class="tbtn" id="bChat" title="Chat"><span class="badge" id="chatBadge" hidden></span></button>
+      <button class="tbtn" id="bFiles" title="Arquivos"></button>
+      <button class="tbtn" id="bStats" title="Informações da conexão"></button>
+      <button class="tbtn danger" id="bEnd" title="Desconectar"></button>
+    </div>
+  </header>
+
+  <div class="body">
+    <div class="stage" id="stage" tabindex="0">
+      <div class="scroller" id="scroller"><video id="screen" autoplay playsinline></video></div>
+      <div class="stats-ov" id="statsOv" hidden></div>
+      <div class="rec-ov" id="recOv" hidden></div>
+      <div class="drop-ov" id="dropOv" hidden></div>
+      <div class="overlay" id="overlay"></div>
+    </div>
+    <aside class="side" id="side" hidden>
+      <div class="side-head"><strong id="sideTitle"></strong><button class="icon-btn" id="sideClose"></button></div>
+      <div class="side-body" id="sideChat" hidden>
+        <div class="chat-log" id="chatLog"><div class="empty-s">Converse com quem está no outro computador.</div></div>
+        <form class="chat-form" id="chatForm"><input class="input" id="chatIn" placeholder="Mensagem" maxlength="2000" autocomplete="off"><button class="icon-btn" id="chatSend" title="Enviar"></button></form>
+      </div>
+      <div class="side-body" id="sideFiles" hidden>
+        <div class="fs-bar">
+          <button class="icon-btn" id="fsUp" title="Pasta acima"></button>
+          <button class="icon-btn" id="fsHome" title="Locais"></button>
+          <input class="input fs-path" id="fsPath" spellcheck="false">
+          <button class="icon-btn" id="fsRefresh" title="Atualizar"></button>
+        </div>
+        <div class="fs-roots" id="fsRoots" hidden></div>
+        <div class="fs-list" id="fsList"></div>
+        <div class="fs-actions">
+          <button class="btn btn-primary" id="fsUpload"></button>
+          <button class="btn" id="fsOpenLocal"></button>
+        </div>
+        <div class="xfers" id="xfers"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="session.js"></script>
+</body>
+</html>

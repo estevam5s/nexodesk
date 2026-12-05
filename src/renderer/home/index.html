@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:">
+  <title>NexoDesk</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <header class="titlebar drag" id="titlebar">
+    <div class="brand" id="brand"></div>
+    <div class="tabs-top">
+      <button class="tab-top active no-drag" id="tabNew"><span id="tabNewIcon"></span>Nova sessão</button>
+    </div>
+  </header>
+
+  <div class="addressbar">
+    <span class="dot connecting" id="statusDot" title="Conectando ao servidor"></span>
+    <div class="address-wrap">
+      <input id="target" class="address" placeholder="Inserir ID NexoDesk ou alias de destino" autocomplete="off" spellcheck="false">
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <button class="icon-btn" id="btnFiles" title="Transferência de arquivos"></button>
+    <button class="icon-btn" id="btnGo" title="Conectar"></button>
+    <span class="sep"></span>
+    <button class="icon-btn" id="btnMenu" title="Menu"></button>
+    <div class="menu" id="menu" hidden></div>
+  </div>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <main id="main">
+    <section class="device">
+      <span class="device-label">Este dispositivo</span>
+      <span class="device-id" id="myId">--- --- ---</span>
+      <button class="icon-btn" id="btnInfo" title="Detalhes deste dispositivo"></button>
+      <button class="btn btn-outline-brand" id="btnInvite"></button>
+      <div class="popover" id="infoPop" hidden></div>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="home" class="active">Início</button>
+      <button data-tab="favorites">Favoritos</button>
+      <button data-tab="recents">Sessões recentes</button>
+      <button data-tab="found">Encontrados</button>
+      <button data-tab="settings">Configurações</button>
+      <div class="view-switch" id="viewSwitch">
+        <button class="icon-btn" data-view="grid" title="Blocos"></button>
+        <button class="icon-btn" data-view="compact" title="Compacto"></button>
+        <button class="icon-btn" data-view="list" title="Lista"></button>
+      </div>
+    </nav>
+
+    <section id="content" class="content"></section>
+  </main>
+
+  <script type="module" src="home.js"></script>
+</body>
+</html>

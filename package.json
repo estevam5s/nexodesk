@@ -1,0 +1,62 @@
+{
+  "name": "nexodesk",
+  "productName": "NexoDesk",
+  "version": "1.0.0",
+  "description": "Acesso remoto entre Windows e macOS",
+  "main": "src/main/main.js",
+  "author": "estevam5s",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "server": "node server/server.js",
+    "icons": "node scripts/make-icons.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist": "electron-builder --mac --win"
+  },
+  "dependencies": {
+    "koffi": "^2.12.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "br.com.estevamsouza.nexodesk",
+    "productName": "NexoDesk",
+    "copyright": "NexoDesk",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json", "node_modules/**/*", "!server/**/*"],
+    "asarUnpack": ["node_modules/koffi/**/*"],
+    "protocols": [{ "name": "NexoDesk", "schemes": ["nexodesk"] }],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }, { "target": "zip", "arch": ["arm64", "x64"] }],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "O NexoDesk precisa gravar a tela para mostrá-la a quem você autorizar.",
+        "NSMicrophoneUsageDescription": "O NexoDesk usa o áudio apenas quando você permite na sessão.",
+        "NSAppleEventsUsageDescription": "O NexoDesk controla mouse e teclado apenas em sessões que você aceitar."
+      }
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "NexoDesk"
+    },
+    "portable": { "artifactName": "NexoDesk-${version}-portable.exe" }
+  }
+}
