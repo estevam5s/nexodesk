@@ -8,15 +8,11 @@ const { execFileSync } = require('child_process');
 
 const OUT = path.join(__dirname, '..', 'build');
 
-const APP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0f8a6c"/>
-  <path d="M332 692V332l360 360V332" fill="none" stroke="#fff" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="512" cy="512" r="58" fill="#ffd166"/>
-</svg>`;
-
-const TRAY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <path d="M14 50V14l36 36V14" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
+const LOGO = path.join(__dirname, '..', 'build', 'logo');
+const sized = (svg, w) => svg.replace('<svg ', `<svg width="${w}" height="${w}" `);
+const APP_SVG = sized(fs.readFileSync(path.join(LOGO, 'nexo-app-icon-macos.svg'), 'utf8'), 1024);
+const WIN_SVG = sized(fs.readFileSync(path.join(LOGO, 'nexo-app-icon.svg'), 'utf8'), 1024);
+const TRAY_SVG = sized(fs.readFileSync(path.join(LOGO, 'nexo-tray-template.svg'), 'utf8'), 64);
 
 const cache = new Map();
 async function render(svg, size) {
@@ -64,7 +60,7 @@ app.whenReady().then(async () => {
   // Windows .ico
   const icoSizes = [16, 24, 32, 48, 64, 128, 256];
   const icoPngs = [];
-  for (const s of icoSizes) icoPngs.push({ size: s, buf: (await render(APP_SVG, s)).toPNG() });
+  for (const s of icoSizes) icoPngs.push({ size: s, buf: (await render(WIN_SVG, s)).toPNG() });
   writeIco(icoPngs, path.join(OUT, 'icon.ico'));
 
   // macOS .icns
@@ -82,7 +78,7 @@ app.whenReady().then(async () => {
   // Bandeja: modelo monocromático no macOS, colorido no Windows
   fs.writeFileSync(path.join(OUT, 'trayTemplate.png'), (await render(TRAY_SVG, 16)).toPNG());
   fs.writeFileSync(path.join(OUT, 'trayTemplate@2x.png'), (await render(TRAY_SVG, 32)).toPNG());
-  fs.writeFileSync(path.join(OUT, 'tray.png'), (await render(APP_SVG, 32)).toPNG());
+  fs.writeFileSync(path.join(OUT, 'tray.png'), (await render(WIN_SVG, 32)).toPNG());
 
   console.log('Ícones gerados em', OUT);
   app.quit();

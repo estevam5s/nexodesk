@@ -65,13 +65,10 @@ export function icon(name, size = 18, cls = '') {
   return `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
 
-/** Marca do NexoDesk: um N cujo traço liga dois pontos, com o nó no centro. */
+/** Marca do NexoDesk: o N de dois pilares ligados por uma diagonal com o nó da conexão. */
 export function logo(size = 22) {
-  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true">
-    <rect x="2" y="2" width="28" height="28" rx="8" fill="#0f8a6c"/>
-    <path d="M10.5 21.5v-11l11 11v-11" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="16" cy="16" r="1.9" fill="#ffd166"/>
-  </svg>`;
+  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 256 256" aria-hidden="true"><path fill="#0987ff" d="M70 16H186C215.8 16 240 40.2 240 70V186C240 215.8 215.8 240 186 240H70C40.2 240 16 215.8 16 186V70C16 40.2 40.2 16 70 16Z"/>
+  <g transform="translate(43.52 43.52) scale(0.66)"><path fill="#ffffff" d="M52 40H76A8 8 0 0 1 84 48V208A8 8 0 0 1 76 216H52A8 8 0 0 1 44 208V48A8 8 0 0 1 52 40Z M180 40H204A8 8 0 0 1 212 48V208A8 8 0 0 1 204 216H180A8 8 0 0 1 172 208V48A8 8 0 0 1 180 40Z"/><path fill="#ffffff" d="M52 40 L92 40 L128.83 94.01 A34.0 34.0 0 0 0 96.06 116.35 Z M204 216 L164 216 L127.17 161.99 A34.0 34.0 0 0 0 159.94 139.65 Z"/><circle cx="128" cy="128" r="21.0" fill="#5ee0a0"/></g></svg>`;
 }
 
 export function osIcon(os, size = 16) {

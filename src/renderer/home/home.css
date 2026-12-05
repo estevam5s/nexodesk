@@ -115,7 +115,7 @@ main { flex: 1; overflow: auto; display: flex; flex-direction: column; }
 .card .card-x { position: absolute; top: 6px; right: 6px; border: 0; background: none; color: inherit; opacity: .7; padding: 2px; }
 .card .card-x:hover { opacity: 1; }
 .card .watermark { position: absolute; right: 14px; bottom: 34px; opacity: .18; z-index: -1; }
-.card-brand { background: #0f8a6c; }
+.card-brand { background: #0a78ec; }
 .card-amber { background: #d9822b; }
 .card-slate { background: #4f6d8a; }
 .card-paper { background: #e4e6e2; color: var(--text); }
