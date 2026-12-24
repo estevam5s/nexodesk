@@ -1,0 +1,37 @@
+# Servidor de IDs + TURN (coturn) para o NexoDesk.
+# 1) Troque TURN_SECRET por um valor longo e aleatório (o mesmo nos dois serviços).
+# 2) Coloque o domínio do servidor em TURN_URLS e em --realm.
+# 3) Libere no firewall: 8787/tcp (ou o proxy HTTPS), 3478/tcp+udp e 49160-49200/udp.
+services:
+  signaling:
+    build: .
+    restart: unless-stopped
+    ports: ["8787:8787"]
+    environment:
+      PORT: 8787
+      TURN_URLS: "turn:SEU_DOMINIO:3478?transport=udp,turn:SEU_DOMINIO:3478?transport=tcp"
+      TURN_SECRET: "TROQUE_POR_UM_SEGREDO_LONGO"
+    volumes: ["nexodesk-data:/data"]
+
+  coturn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=TROQUE_POR_UM_SEGREDO_LONGO
+      - --realm=SEU_DOMINIO
+      - --fingerprint
+      - --no-cli
+      - --no-tlsv1
+      - --no-tlsv1_1
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+
+volumes:
+  nexodesk-data:

@@ -1,0 +1,123 @@
+{
+  "name": "nexodesk",
+  "productName": "NexoDesk",
+  "version": "1.0.2",
+  "description": "Acesso remoto entre Windows e macOS",
+  "main": "src/main/main.js",
+  "author": "estevam5s",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:estevam5s/nexodesk",
+  "homepage": "https://desk.sysresearch.com.br",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "server": "node server/server.js",
+    "test": "node --test testes/*.test.js",
+    "verificar": "node scripts/verificar.js && npm test",
+    "site": "npm --prefix site run dev",
+    "site:build": "npm --prefix site run build",
+    "icons": "node scripts/make-icons.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist": "electron-builder --mac --win"
+  },
+  "dependencies": {
+    "koffi": "^2.12.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^42.11.18",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "br.com.estevamsouza.nexodesk",
+    "productName": "NexoDesk",
+    "copyright": "NexoDesk",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "node_modules/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "build/trayTemplate.png",
+      "build/trayTemplate@2x.png",
+      "!server/**/*",
+      "!site/**/*",
+      "!testes/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**/*"
+    ],
+    "protocols": [
+      {
+        "name": "NexoDesk",
+        "schemes": [
+          "nexodesk"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "O NexoDesk precisa gravar a tela para mostrá-la a quem você autorizar.",
+        "NSMicrophoneUsageDescription": "O NexoDesk usa o áudio apenas quando você permite na sessão.",
+        "NSAppleEventsUsageDescription": "O NexoDesk controla mouse e teclado apenas em sessões que você aceitar."
+      },
+      "artifactName": "NexoDesk-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "NexoDesk",
+      "artifactName": "NexoDesk-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "NexoDesk-${version}-portable-${arch}.${ext}"
+    }
+  }
+}

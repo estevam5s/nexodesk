@@ -1,0 +1,62 @@
+# Gera os instaladores. Numa tag vX.Y.Z publica a release com SHA256SUMS.txt, e o site passa a oferecê-la sozinho.
+# Pelo botão "Run workflow" só monta os arquivos, sem publicar, para testar antes.
+name: Versão
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  montar:
+    name: ${{ matrix.alvo }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, alvo: win }
+          - { os: macos-latest, alvo: mac }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - name: A tag é a versão do package.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run verificar
+      - run: npm run dist:${{ matrix.alvo }} -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nexodesk-${{ matrix.alvo }}
+          path: |
+            dist/NexoDesk-*.exe
+            dist/NexoDesk-*.zip
+            dist/NexoDesk-*.dmg
+          if-no-files-found: error
+          retention-days: 5
+
+  publicar:
+    name: Publicar a release
+    if: github.ref_type == 'tag'
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with: { path: arquivos, merge-multiple: true }
+      - name: Somas e release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd arquivos
+          sha256sum NexoDesk-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "NexoDesk ${GITHUB_REF_NAME#v}" --generate-notes
