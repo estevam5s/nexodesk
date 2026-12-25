@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 export default function Privacidade() {
   return (
     <>
-      <section className="page-hero"><div className="container"><h1>Política de Privacidade</h1><p>Escrita para ser lida. Em resumo: o site não usa cookies nem rastreadores, e o aplicativo guarda os seus dados no seu computador.</p></div></section>
+      <section className="page-hero"><div className="container"><h1>Política de Privacidade</h1><p>Escrita para ser lida. Em resumo: o site não usa cookies nem identifica quem visita, e o aplicativo guarda os seus dados no seu computador.</p></div></section>
       <article className="prose">
-        <p className="updated">Atualizada em 5 de dezembro de 2026.</p>
+        <p className="updated">Atualizada em 25 de dezembro de 2026.</p>
 
         <h2>1. Este site</h2>
-        <p>O site não usa cookies, não tem ferramentas de análise e não exibe anúncios. A hospedagem (Vercel) registra dados técnicos de acesso, como endereço IP e navegador, para segurança e funcionamento, conforme a política da própria Vercel.</p>
+        <p>O site não usa cookies e não exibe anúncios. A medição de audiência é própria e conta páginas vistas, cliques, tempo de tela, aparelho, site de origem e país, estado e cidade aproximados. O IP é usado só na hora para achar a região e não é guardado. Esses números somem depois de 180 dias, e o sinal Global Privacy Control do navegador desliga a medição. A hospedagem (Vercel) registra dados técnicos de acesso, como endereço IP e navegador, para segurança e funcionamento, conforme a política da própria Vercel.</p>
         <p>O formulário de contato não envia nada para nós: ele abre uma issue pública no GitHub com o texto que você escreveu, e a publicação acontece na sua conta do GitHub, sob as regras do GitHub.</p>
 
         <h2>2. O aplicativo</h2>

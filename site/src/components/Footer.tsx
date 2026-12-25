@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LogoMark } from './Logo';
 import { SITE } from '@/lib/site';
+import { LEGAL_LINKS } from '@/lib/legal-links';
 
 const COLS = [
   {
@@ -26,13 +27,11 @@ const COLS = [
   {
     title: 'Jurídico',
     links: [
-      ['/privacidade', 'Política de Privacidade'],
-      ['/termos', 'Termos de Uso'],
-      ['/licenca', 'Licença (MIT)'],
+      ...LEGAL_LINKS,
       [`${SITE.repoUrl}/security/advisories/new`, 'Reportar vulnerabilidade'],
     ],
   },
-] as const;
+] satisfies { title: string; links: [string, string][] }[];
 
 export function Footer() {
   return (
