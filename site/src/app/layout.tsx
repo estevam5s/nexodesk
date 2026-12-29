@@ -49,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR">
       <body>
         <Abertura />
+        <script src="/topo.js" defer />
         <a href="#main" className="skip">Pular para o conteúdo</a>
         <Header />
         <main id="main">{children}</main>
