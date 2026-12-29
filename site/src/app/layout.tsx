@@ -8,6 +8,7 @@ import { Footer } from '@/components/Footer';
 import ChatSistema from '@/components/chat-sistema';
 import { Reveal } from '@/components/Reveal';
 import { SITE } from '@/lib/site';
+import Abertura from '@/components/Abertura';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
+        <Abertura />
         <a href="#main" className="skip">Pular para o conteúdo</a>
         <Header />
         <main id="main">{children}</main>
