@@ -5,6 +5,7 @@ import './globals.css';
 import './mockup.css';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import ChatSistema from '@/components/chat-sistema';
 import { Reveal } from '@/components/Reveal';
 import { SITE } from '@/lib/site';
 
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <Reveal />
+        <ChatSistema />
         {/* audiência do portal de sistemas: sem cookie */}
         <Script src="https://sistemas.estevamsouza.com.br/m.js" data-s="desk.sysresearch.com.br" strategy="afterInteractive" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />

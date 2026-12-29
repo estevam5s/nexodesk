@@ -12,11 +12,12 @@ export default function Privacidade() {
     <>
       <section className="page-hero"><div className="container"><h1>Política de Privacidade</h1><p>Escrita para ser lida. Em resumo: o site não usa cookies nem identifica quem visita, e o aplicativo guarda os seus dados no seu computador.</p></div></section>
       <article className="prose">
-        <p className="updated">Atualizada em 25 de dezembro de 2026.</p>
+        <p className="updated">Atualizada em 29 de dezembro de 2026.</p>
 
         <h2>1. Este site</h2>
         <p>O site não usa cookies e não exibe anúncios. A medição de audiência é própria e conta páginas vistas, cliques, tempo de tela, aparelho, site de origem e país, estado e cidade aproximados. O IP é usado só na hora para achar a região e não é guardado. Esses números somem depois de 180 dias, e o sinal Global Privacy Control do navegador desliga a medição. A hospedagem (Vercel) registra dados técnicos de acesso, como endereço IP e navegador, para segurança e funcionamento, conforme a política da própria Vercel.</p>
         <p>O formulário de contato não envia nada para nós: ele abre uma issue pública no GitHub com o texto que você escreveu, e a publicação acontece na sua conta do GitHub, sob as regras do GitHub.</p>
+        <p>Conversa do chat: o que você escrever, os arquivos que mandar e o e-mail, se você deixar. Serve para responder e retomar o assunto, e fica no servidor de atendimento do responsável (Chatwoot, na Contabo). Não mande senha nem documento. Se você mandar mensagem no chat, o navegador guarda o código da conversa, para você continuar de onde parou. Sem mensagem, nada é guardado pelo chat.</p>
 
         <h2>2. O aplicativo</h2>
         <ul>

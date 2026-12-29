@@ -2,7 +2,7 @@
  *  Só descreve o que o sistema faz hoje: mudou o sistema, mude aqui. Revise com um advogado antes de vender o serviço. */
 export type Secao = { h: string; p?: string[]; l?: string[] };
 export type DocLegal = { slug: string; titulo: string; resumo: string; endereco?: string; secoes?: Secao[] };
-export const LEGAL_DATA = "25 de dezembro de 2026";
+export const LEGAL_DATA = "29 de dezembro de 2026";
 export const LEGAL_ISO = "2026-12-25";
 export const LEGAL: DocLegal[] = [
   {
@@ -26,6 +26,7 @@ export const LEGAL: DocLegal[] = [
         h: "1. Visitando o site",
         p: [
           "As páginas públicas não gravam cookie. Por isso não há aviso pedindo permissão.",
+          "Se você mandar mensagem no chat, o navegador guarda o código da conversa, para você continuar de onde parou. Sem mensagem, nada é guardado pelo chat.",
           "Medição de audiência própria, sem cookie: página vista, cliques contados, tempo de tela, site de origem, tipo de aparelho e país, estado e cidade aproximados. O endereço IP é usado só na hora para achar a região e não é guardado; o código que evita contar a mesma pessoa duas vezes muda todo dia. O que você digita não é lido, e o sinal de privacidade do navegador (Global Privacy Control) desliga a medição."
         ]
       },
@@ -161,6 +162,7 @@ export const LEGAL: DocLegal[] = [
       {
         h: "1. Prazos",
         l: [
+          "Mensagens do chat: até serem apagadas pelo responsável ou a pedido.",
           "Dados do programa: no seu computador, até você remover o programa e a pasta de configuração.",
           "ID e resumo da chave no servidor: enquanto o ID existir ou até o pedido de remoção.",
           "Registro de conexão (data, ID e IP): arquivos de tamanho limitado, sobrescritos sozinhos.",
