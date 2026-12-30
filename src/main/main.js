@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const os = require('os');
 const {
   app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, clipboard, screen,
-  desktopCapturer, shell, safeStorage, session: electronSession, Notification,
+  desktopCapturer, shell, safeStorage, session: electronSession, Notification, powerSaveBlocker, powerMonitor,
 } = require('electron');
 
 // Perfil separado (útil para rodar duas instâncias no mesmo computador em testes):
@@ -27,6 +27,12 @@ const OS = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' 
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
+
+// A transmissão não pode ficar mais lenta porque a janela está atrás de outra.
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+// Na mesma rede, os dois computadores se acham pelo endereço local mesmo onde o mDNS é bloqueado (redes de empresa).
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 if (process.platform === 'win32') app.setAppUserModelId('br.com.estevamsouza.nexodesk');
@@ -216,7 +222,16 @@ function trayImage() {
   return img;
 }
 
+/** Com sessão ativa, a tela não apaga: um monitor apagado para a captura e parece travamento. */
+let acordado = null;
+function manterAcordado() {
+  const ativa = [...sessions.values()].some((s) => s.state === 'active');
+  if (ativa && acordado === null) acordado = powerSaveBlocker.start('prevent-display-sleep');
+  else if (!ativa && acordado !== null) { powerSaveBlocker.stop(acordado); acordado = null; }
+}
+
 function updateTray() {
+  manterAcordado();
   if (!tray) return;
   const hosted = [...sessions.values()].filter((s) => s.role === 'host' && s.state === 'active');
   const status = signaling ? signaling.status : 'offline';
@@ -285,7 +300,7 @@ function registerIpc() {
     signaling.send(msg);
   });
 
-  ipcMain.handle('sig:ice', () => signaling.ice);
+  ipcMain.handle('sig:ice', () => signaling.freshIce());
   ipcMain.handle('sig:status', () => signaling.status);
 
   // Quem conecta: calcula a prova da senha (a senha não sai do computador).
@@ -402,6 +417,7 @@ function registerIpc() {
     rec.unshift({ id: s.peer, name: String(name || '').slice(0, 64), os: peerOs, at: Date.now() });
     store.set('recents', rec.slice(0, 60));
     s.state = 'active';
+    updateTray();
     broadcast('settings', store.publicView());
   });
 
@@ -539,6 +555,11 @@ app.whenReady().then(() => {
   });
   signaling.on('status', (s) => { broadcast('status', { status: s, error: signaling.lastError }); updateTray(); });
   signaling.on('message', onSignal);
+  // O servidor de IDs voltou: recoloca nele as sessões em andamento, para que possam se religar se a rede cair.
+  signaling.on('registered', () => {
+    for (const [sid, s] of sessions) if (s.state === 'active') signaling.send({ t: 'resume', sid, role: s.role, peer: s.peer });
+  });
+  powerMonitor.on('resume', () => signaling.wake());
   signaling.connect(store.get('server'));
 
   discovery = new Discovery(identity);

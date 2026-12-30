@@ -9,6 +9,28 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
+    v: '1.1.0',
+    date: '29 de dezembro de 2026',
+    groups: [
+      ['Conexão', [
+        'A sessão não cai mais quando a rede oscila ou troca de Wi-Fi para 4G: a última imagem fica na tela, com o aviso, e a conexão volta sozinha em até 90 segundos.',
+        'Uma falha no servidor de IDs não derruba quem já está conectado, porque a tela vai direto de um computador ao outro.',
+        'Quando a conexão direta é bloqueada, há um caminho pela porta 443, a mesma dos sites, para redes de empresa que fecham as outras.',
+        'O computador volta a ficar disponível logo depois de acordar ou de mudar de rede.',
+        'Corrigido: aplicativo aberto há mais de 12 horas não conseguia mais usar o servidor intermediário.',
+      ]],
+      ['Imagem', [
+        'A imagem se ajusta à rede: em conexão fraca perde largura e quadros aos poucos, em vez de travar, e volta ao normal quando a rede melhora.',
+        'O modo Melhor qualidade vai até 30 Mbit/s e mantém o texto nítido, reduzindo os quadros antes da nitidez.',
+        'Em teste com rede de 1,5 Mbit/s e tela cheia em movimento, passou de 1 para cerca de 20 quadros por segundo.',
+        'A tela do computador acessado não apaga durante a sessão, e a transmissão recomeça sozinha se um monitor for desligado ou mudar de resolução.',
+      ]],
+      ['Segurança', [
+        'Quando a rede cai, as teclas e os botões do mouse são soltos no computador acessado.',
+      ]],
+    ] as [string, string[]][],
+  },
+  {
     v: '1.0.2',
     date: '5 de dezembro de 2026',
     groups: [

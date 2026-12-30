@@ -40,7 +40,7 @@ before(async () => {
   porta = await portaLivre();
   dados = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-'));
   proc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.js')], {
-    env: { ...process.env, PORT: String(porta), DATA_DIR: dados, TURN_URLS: 'turn:exemplo:3478', TURN_SECRET: 'segredo-de-teste' },
+    env: { ...process.env, PORT: String(porta), DATA_DIR: dados, TURN_URLS: 'turn:exemplo:3478', TURN_SECRET: 'segredo-de-teste', VOLTA_MS: '500' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 50; i++) { try { await saude(); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -105,4 +105,42 @@ test('mensagem grande demais fecha aquela conexão, e não o servidor', async ()
   await new Promise((r) => setTimeout(r, 200));
   assert.equal((await saude()).ok, true);
   assert.equal(proc.exitCode, null);
+});
+
+test('queda curta de um lado não encerra a sessão aceita', async () => {
+  const a = await new App().abrir(); let b = await new App().abrir(); const s = 'ef'.repeat(16);
+  await a.registrar('666666661', chave('i')); await b.registrar('666666662', chave('j'));
+  a.diz({ t: 'connect', to: '666666662', sid: s }); await b.ouve();
+  b.diz({ t: 'accept', sid: s }); await a.ouve();
+  b.fechar(); b = await new App().abrir(); await b.registrar('666666662', chave('j'));
+  await assert.rejects(a.ouve(800), /sem resposta/); a.espera = [];
+  a.diz({ t: 'signal', sid: s, data: { religar: true } });
+  assert.equal((await b.ouve()).data.religar, true);
+  a.fechar(); b.fechar();
+});
+
+test('pedido ainda não aceito é encerrado na hora', async () => {
+  const a = await new App().abrir(); const b = await new App().abrir(); const s = '12'.repeat(16);
+  await a.registrar('777777771', chave('k')); await b.registrar('777777772', chave('l'));
+  a.diz({ t: 'connect', to: '777777772', sid: s }); await b.ouve();
+  b.fechar(); assert.equal((await a.ouve(300)).reason, 'peer_offline'); a.fechar();
+});
+
+test('servidor reiniciado: a sessão volta quando os dois lados concordam, e só com eles', async () => {
+  const [a, b, c] = await Promise.all([new App().abrir(), new App().abrir(), new App().abrir()]); const s = '34'.repeat(16);
+  await a.registrar('888888881', chave('m')); await b.registrar('888888882', chave('n')); await c.registrar('888888883', chave('o'));
+  a.diz({ t: 'resume', sid: s, role: 'viewer', peer: '888888882' });
+  c.diz({ t: 'resume', sid: s, role: 'host', peer: '888888881' });
+  a.diz({ t: 'signal', sid: s, data: {} }); assert.equal((await a.ouve()).code, 'no_session');
+  b.diz({ t: 'resume', sid: s, role: 'host', peer: '888888881' });
+  await new Promise((r) => setTimeout(r, 100));
+  a.diz({ t: 'signal', sid: s, data: { religar: true } });
+  assert.equal((await b.ouve()).data.religar, true);
+  [a, b, c].forEach((x) => x.fechar());
+});
+
+test('credencial nova do servidor intermediário sob pedido', async () => {
+  const a = await new App().abrir(); await a.registrar('999999991', chave('p'));
+  a.diz({ t: 'ice' }); const r = await a.ouve();
+  assert.equal(r.t, 'ice'); assert.ok(r.ice.some((i) => i.credential)); a.fechar();
 });

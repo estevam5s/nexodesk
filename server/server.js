@@ -44,8 +44,12 @@ function persistIds() {
 
 /** id -> { ws, name, os, version } */
 const online = new Map();
-/** sid -> { viewer, host, created } */
+/** sid -> { viewer, host, created, accepted } */
 const sessions = new Map();
+/** Quem cai do servidor no meio de uma sessão aceita tem este tempo para voltar antes de o outro ser avisado. */
+const VOLTA_MS = Number(process.env.VOLTA_MS || 90000);
+/** sid -> { viewer, host, at }: cada lado diz com quem estava; a sessão só volta quando os dois concordam. */
+const retomadas = new Map();
 
 const RELAY_TYPES = new Set(['accept', 'reject', 'challenge', 'auth', 'signal', 'bye', 'cancel']);
 const SID_RE = /^[a-f0-9]{16,64}$/;
@@ -121,9 +125,14 @@ wss.on('connection', (ws, req) => {
       online.delete(ws.id);
       for (const [sid, s] of sessions) {
         if (s.viewer === ws.id || s.host === ws.id) {
-          const other = s.viewer === ws.id ? s.host : s.viewer;
-          send(online.get(other)?.ws, { t: 'bye', from: ws.id, sid, reason: 'peer_offline' });
-          sessions.delete(sid);
+          const quem = ws.id;
+          const other = s.viewer === quem ? s.host : s.viewer;
+          const avisar = () => {
+            if (sessions.get(sid) !== s || online.has(quem)) return;
+            send(online.get(other)?.ws, { t: 'bye', from: quem, sid, reason: 'peer_offline' });
+            sessions.delete(sid);
+          };
+          if (s.accepted) setTimeout(avisar, VOLTA_MS).unref(); else avisar();
         }
       }
     }
@@ -166,6 +175,23 @@ function handle(ws, msg) {
     return send(ws, { t: 'presence', result });
   }
 
+  // Credencial nova do servidor intermediário para quem está aberto há horas.
+  if (msg.t === 'ice') return send(ws, { t: 'ice', ice: iceServersFor(ws.id) });
+
+  if (msg.t === 'resume') {
+    const sid = String(msg.sid || ''); const peer = String(msg.peer || '');
+    if (!SID_RE.test(sid) || !ID_RE.test(peer) || peer === ws.id || sessions.has(sid)) return;
+    const meu = msg.role === 'host' ? { host: ws.id, viewer: peer } : { viewer: ws.id, host: peer };
+    const r = retomadas.get(sid);
+    if (r && r.quem !== ws.id && r.viewer === meu.viewer && r.host === meu.host) {
+      retomadas.delete(sid);
+      sessions.set(sid, { ...meu, created: Date.now(), accepted: true });
+    } else if (r || retomadas.size < 5000) {
+      if (!r || r.quem === ws.id) retomadas.set(sid, { ...meu, quem: ws.id, at: Date.now() });
+    }
+    return;
+  }
+
   if (msg.t === 'connect') {
     const to = String(msg.to || '');
     const sid = String(msg.sid || '');
@@ -194,6 +220,7 @@ function handle(ws, msg) {
     if (ws.id === s.viewer) to = s.host;
     else if (ws.id === s.host) to = s.viewer;
     else return;
+    if (msg.t === 'accept' && ws.id === s.host) s.accepted = true;
     const out = { ...msg, from: ws.id };
     delete out.to;
     send(online.get(to)?.ws, out);
@@ -209,7 +236,9 @@ setInterval(() => {
     ws.ping();
   }
   const now = Date.now();
-  for (const [sid, s] of sessions) if (now - s.created > 24 * 3600 * 1000) sessions.delete(sid);
+  // Uma sessão longa fica em silêncio aqui (a tela vai direto): só sai a que perdeu alguém.
+  for (const [sid, s] of sessions) if (now - s.created > 24 * 3600 * 1000 && !(online.has(s.viewer) && online.has(s.host))) sessions.delete(sid);
+  for (const [sid, r] of retomadas) if (now - r.at > 10 * 60 * 1000) retomadas.delete(sid);
 }, 25000);
 
 server.listen(PORT, () => log(`NexoDesk signaling ouvindo na porta ${PORT}`));

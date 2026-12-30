@@ -1,7 +1,8 @@
 // Computador ACESSADO: pedido de acesso, permissões ao vivo e transmissão da tela.
 import { icon, logo, osIcon, osLabel } from '../shared/icons.js';
 import { $, $$, esc, fmtId, fmtBytes, fmtDuration, PERMS, switchHtml, nexo } from '../shared/util.js';
-import { createPeer, preferCodecs, signaling, wireIce, FileChannel, pathSource, QUALITY, scaleFor, tuneSdp } from '../shared/rtc.js';
+import { createPeer, preferCodecs, signaling, wireIce, FileChannel, pathSource, QUALITY, scaleFor, tuneSdp, vigiar } from '../shared/rtc.js';
+import { nivelInicial, proximo, limites, NOMES } from '../shared/adapta.js';
 
 const q = new URLSearchParams(location.search);
 const sid = q.get('sid');
@@ -20,6 +21,7 @@ let pc = null; let wire = null; let stream = null; let videoSender = null; let a
 let chInput = null; let chPointer = null; let chMeta = null; let files = null;
 let sources = []; let current = null;
 let quality = 'balanced';
+let rede = nivelInicial(); let vigia = null;
 let startedAt = 0; let timerInt = null; let statsInt = null;
 let unread = 0;
 let lastBytes = 0; let lastTs = 0;
@@ -120,7 +122,10 @@ nexo.on('panel:timeout', () => {
 });
 
 function onSig(msg) {
-  if (msg.t === 'signal' && wire) wire.handle(msg.data).catch((e) => console.error(e));
+  if (msg.t === 'signal' && msg.data?.religar) { if (phase === 'active' || phase === 'connecting') refazerOferta().catch((e) => console.warn(e)); }
+  // O servidor de IDs perdeu o outro lado, mas a tela vai direto de um computador ao outro: quem decide é a conexão.
+  else if (msg.t === 'bye' && msg.reason === 'peer_offline' && phase === 'active') { /* segue */ }
+  else if (msg.t === 'signal' && wire) wire.handle(msg.data).catch((e) => console.error(e));
   else if (msg.t === 'bye' || msg.t === 'cancel') end(msg.t === 'cancel' ? 'Quem pediu acesso desistiu.' : 'O outro computador encerrou a sessão.', false);
 }
 
@@ -170,6 +175,7 @@ async function startHost() {
 
   const vTrack = stream.getVideoTracks()[0];
   vTrack.contentHint = QUALITY[quality].hint;
+  cuidarDaCaptura(vTrack);
   const vt = pc.addTransceiver(vTrack, { direction: 'sendonly', streams: [stream] });
   videoSender = vt.sender;
   preferCodecs(vt);
@@ -216,16 +222,48 @@ async function startHost() {
       nexo.send('win:title', `NexoDesk - ${peerName} está acessando`);
       renderPhase();
       applyQuality(quality);
-    } else if (s === 'failed') {
-      end('A conexão falhou. A rede pode estar bloqueando a conexão direta; configure um servidor TURN.', true);
-    } else if (s === 'disconnected') {
-      setTimeout(() => { if (pc && pc.connectionState === 'disconnected') end('A conexão caiu.', true); }, 10000);
     }
   };
+  vigia = vigiar(pc, {
+    religar: refazerOferta,
+    onCaiu: () => {
+      nexo.send('input', sid, { k: 'release' }); // nenhuma tecla fica presa enquanto a rede não volta
+      if (phase === 'active') { $('#phase').textContent = 'Reconectando'; addSys('A conexão caiu. Tentando religar.'); }
+    },
+    onVoltou: () => { if (phase === 'active') { rede = nivelInicial(); applyQuality(quality); $('#phase').textContent = 'Sessão ativa'; addSys('Conexão de volta.'); lastTs = 0; } },
+    onDesistiu: () => end(phase === 'active' ? 'A conexão caiu e não voltou.' : 'Não foi possível ligar os dois computadores. Confira a internet dos dois lados.', true),
+  });
 
-  const offer = await pc.createOffer();
+  await enviarOferta();
+}
+
+async function enviarOferta(opcoes) {
+  const offer = await pc.createOffer(opcoes);
   await pc.setLocalDescription({ type: 'offer', sdp: tuneSdp(offer.sdp, quality) });
   sig.send({ t: 'signal', data: { sdp: pc.localDescription.toJSON() } });
+}
+
+/** Procura outro caminho pela rede sem encerrar a sessão. Os dois lados podem pedir ao mesmo tempo: uma por vez. */
+let refazendo = 0;
+async function refazerOferta() {
+  if (!pc || Date.now() - refazendo < 3000) return;
+  refazendo = Date.now();
+  try { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: await nexo.invoke('sig:ice') }); } catch { /* segue com os de antes */ }
+  if (pc) await enviarOferta({ iceRestart: true });
+}
+
+/** O sistema pode encerrar a captura (monitor desligado, tela bloqueada, resolução trocada): recomeça sozinho. */
+function cuidarDaCaptura(track) {
+  track.onended = async () => {
+    for (let i = 0; i < 20 && pc && phase !== 'ended' && videoSender?.track === track; i++) {
+      try {
+        sources = await nexo.invoke('capture:sources');
+        const src = sources.find((s) => s.displayId === current?.displayId) || sources.find((s) => s.primary) || sources[0];
+        if (src && await switchDisplay(src, true)) return;
+      } catch { /* tenta de novo */ }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+  };
 }
 
 const pubSource = (s) => ({ displayId: s.displayId, name: s.name, width: s.width, height: s.height, primary: s.primary });
@@ -256,7 +294,7 @@ async function onMeta(m) {
       break;
     }
     case 'quality':
-      if (QUALITY[m.mode]) { quality = m.mode; applyQuality(quality); }
+      if (QUALITY[m.mode]) { quality = m.mode; rede = nivelInicial(); applyQuality(quality); }
       break;
     case 'fs:list':
       if (!perms.files) return sendMeta({ type: 'fs:list:res', reqId: m.reqId, ok: false, error: 'Sem permissão para arquivos.' });
@@ -289,35 +327,41 @@ nexo.on('clip:changed', (text) => {
   if (phase === 'active' && perms.clipboard) sendMeta({ type: 'clipboard', text });
 });
 
-async function switchDisplay(src) {
+async function switchDisplay(src, quieto) {
   try {
     const s2 = await capture(src, false);
     const t = s2.getVideoTracks()[0];
     t.contentHint = QUALITY[quality].hint;
     const old = videoSender.track;
+    cuidarDaCaptura(t);
     await videoSender.replaceTrack(t);
-    if (old) old.stop();
+    if (old) { old.onended = null; old.stop(); }
     current = src;
     sendMeta({ type: 'display', current: src.displayId, displays: sources.map(pubSource) });
     applyQuality(quality);
+    return true;
   } catch (e) {
-    sendMeta({ type: 'fs:error', error: 'Não foi possível trocar de monitor: ' + e.message });
+    if (!quieto) sendMeta({ type: 'fs:error', error: 'Não foi possível trocar de monitor: ' + e.message });
+    return false;
   }
 }
 
 async function applyQuality(mode) {
   if (!videoSender) return;
   const q2 = QUALITY[mode];
-  if (videoSender.track) videoSender.track.contentHint = q2.hint;
+  const lim = limites(mode, rede.nivel, q2.maxWidth);
+  // Com a rede apertada, seguir em movimento vale mais que a nitidez perfeita: a dica de detalhe pararia a imagem.
+  const aperto = rede.nivel >= 2 && mode !== 'quality';
+  if (videoSender.track) videoSender.track.contentHint = aperto ? 'motion' : q2.hint;
   try {
     const p = videoSender.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
     p.encodings[0].maxBitrate = q2.maxBitrate;
-    p.encodings[0].maxFramerate = q2.maxFramerate;
-    p.encodings[0].scaleResolutionDownBy = scaleFor(mode, current?.width);
+    p.encodings[0].maxFramerate = Math.min(lim.fps, q2.maxFramerate);
+    p.encodings[0].scaleResolutionDownBy = scaleFor(mode, current?.width, lim.largura);
     p.encodings[0].networkPriority = 'high';
     p.encodings[0].priority = 'high';
-    p.degradationPreference = q2.degradation;
+    p.degradationPreference = aperto ? 'balanced' : q2.degradation;
     await videoSender.setParameters(p);
   } catch (e) { console.warn('qualidade', e); }
 }
@@ -336,6 +380,11 @@ async function updateStats() {
   if (out) {
     if (lastTs) kbps = ((out.bytesSent - lastBytes) * 8) / (out.timestamp - lastTs);
     lastBytes = out.bytesSent; lastTs = out.timestamp;
+    if (!vigia?.caido()) {
+      const antes = rede.nivel;
+      rede = proximo(rede, { limite: out.qualityLimitationReason || 'none', kbps: Math.max(pair?.availableOutgoingBitrate || 0, out.targetBitrate || 0) / 1000 });
+      if (rede.nivel !== antes) { applyQuality(quality); sendMeta({ type: 'rede', nivel: rede.nivel }); }
+    }
   }
   const route = local?.candidateType === 'relay' ? 'Via servidor TURN' : local ? 'Direta (P2P)' : '-';
   $('#stats').innerHTML = `
@@ -348,6 +397,7 @@ async function updateStats() {
     <dt>Rota</dt><dd>${route}</dd>
     <dt>Limitação</dt><dd>${esc(out?.qualityLimitationReason || '-')}</dd>
     <dt>Qualidade</dt><dd>${QUALITY[quality].label}</dd>
+    <dt>Imagem agora</dt><dd>${NOMES[rede.nivel]}</dd>
     <dt>Criptografia</dt><dd>DTLS-SRTP</dd>`;
 }
 
@@ -401,7 +451,7 @@ function end(reason, notify) {
   const wasActive = phase === 'active' || phase === 'connecting';
   phase = 'ended';
   if (notify) { sendMeta({ type: 'bye' }); sig.send({ t: 'bye', reason: 'host' }); }
-  clearInterval(timerInt); clearInterval(statsInt);
+  clearInterval(timerInt); clearInterval(statsInt); vigia?.parar();
   try { stream?.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
   try { pc?.close(); } catch { /* ignore */ }
   pc = null;

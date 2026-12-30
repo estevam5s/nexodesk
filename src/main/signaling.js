@@ -17,6 +17,7 @@ class Signaling extends EventEmitter {
     this.timer = null;
     this.url = null;
     this.ice = [{ urls: ['stun:stun.l.google.com:19302'] }];
+    this.iceAt = 0;
     this.lastError = null;
   }
 
@@ -42,6 +43,12 @@ class Signaling extends EventEmitter {
       return this.schedule();
     }
     this.ws = ws;
+    // O servidor manda um sinal a cada 25 s. Um minuto de silêncio é conexão morta (troca de rede, suspensão):
+    // sem isto o sistema leva vários minutos para perceber, e ninguém consegue chamar este computador.
+    let vida = null;
+    const vivo = () => { clearTimeout(vida); vida = setTimeout(() => ws.terminate(), 60000); };
+    ws.on('ping', vivo); ws.on('close', () => clearTimeout(vida));
+    ws.on('open', () => vivo());
     ws.on('open', () => {
       const me = this.getIdentity();
       this.send({ t: 'register', id: me.id, key: me.key, name: me.name, os: me.os, version: me.version });
@@ -49,14 +56,16 @@ class Signaling extends EventEmitter {
     ws.on('message', (raw) => {
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch { return; }
+      vivo();
       if (msg.t === 'registered') {
         this.retry = 0;
         this.lastError = null;
-        if (Array.isArray(msg.ice) && msg.ice.length) this.ice = msg.ice;
+        this.setIce(msg.ice);
         this.setStatus('online');
         this.emit('registered', msg);
         return;
       }
+      if (msg.t === 'ice') { this.setIce(msg.ice); this.emit('ice'); return; }
       if (msg.t === 'error' && msg.code === 'id_taken') {
         this.onIdTaken();
         const me = this.getIdentity();
@@ -71,6 +80,23 @@ class Signaling extends EventEmitter {
     ws.on('close', () => { this.setStatus('offline'); this.schedule(); });
     ws.on('error', (e) => { this.lastError = e.message; });
   }
+
+  setIce(ice) {
+    if (Array.isArray(ice) && ice.length) { this.ice = ice; this.iceAt = Date.now(); }
+  }
+
+  /** A credencial do servidor intermediário vence em 12 h. Com mais de uma hora, pede outra antes de usar. */
+  freshIce() {
+    if (Date.now() - this.iceAt < 3600_000 || !this.send({ t: 'ice' })) return Promise.resolve(this.ice);
+    return new Promise((resolve) => {
+      const pronto = () => { clearTimeout(t); this.removeListener('ice', pronto); resolve(this.ice); };
+      const t = setTimeout(pronto, 2500);
+      this.once('ice', pronto);
+    });
+  }
+
+  /** Recomeça já, sem esperar o tempo da próxima tentativa (o computador acordou, a rede voltou). */
+  wake() { if (this.url) { this.retry = 0; this.open(); } }
 
   schedule() {
     clearTimeout(this.timer);

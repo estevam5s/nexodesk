@@ -1,7 +1,8 @@
 // Computador que ACESSA: vê a tela remota, controla e troca arquivos.
 import { icon, osIcon, osLabel } from '../shared/icons.js';
 import { $, $$, esc, fmtId, fmtBytes, toast, PERMS, nexo } from '../shared/util.js';
-import { createPeer, signaling, wireIce, FileChannel, pathSource, blobSource, QUALITY, lowLatency } from '../shared/rtc.js';
+import { createPeer, signaling, wireIce, FileChannel, pathSource, blobSource, QUALITY, lowLatency, vigiar, folga } from '../shared/rtc.js';
+import { NOMES } from '../shared/adapta.js';
 
 const q = new URLSearchParams(location.search);
 const sid = q.get('sid');
@@ -28,6 +29,7 @@ const st = {
   showStats: false,
 };
 let info = null;
+let vigia = null; const pedirFolga = folga(); let folgaAtual = 0;
 let pc = null; let wire = null; let remoteStream = null;
 let chInput = null; let chPointer = null; let chMeta = null; let files = null;
 let relayWarned = false;
@@ -306,11 +308,13 @@ async function onSig(msg) {
       break;
     }
     case 'error': {
+      if (st.phase === 'active') break; // a tela vai direto entre os computadores; o aviso do servidor de IDs não a derruba
       const r = ERRORS[msg.code] || ['Erro', msg.code];
       ended(r[0], r[1], msg.code !== 'self');
       break;
     }
     case 'bye':
+      if (st.phase === 'active' && msg.reason === 'peer_offline') break; // quem decide é a conexão direta
       if (st.phase !== 'ended') ended('Sessão encerrada', msg.reason === 'peer_offline' ? 'O outro computador ficou offline.' : 'O outro computador encerrou a sessão.');
       break;
     default:
@@ -350,12 +354,17 @@ async function startViewer() {
       stage.focus();
       statsInt = setInterval(updateStats, 1000);
       if (openFiles && st.perms.files) openSide('files');
-    } else if (s === 'failed') {
-      ended('A conexão falhou', 'A rede bloqueou a conexão direta. Configure um servidor TURN no servidor de IDs.');
-    } else if (s === 'disconnected') {
-      setTimeout(() => { if (pc && pc.connectionState === 'disconnected') ended('Conexão perdida', 'A rede entre os computadores caiu.'); }, 10000);
     }
   };
+  vigia = vigiar(pc, {
+    religar: async () => {
+      try { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: await nexo.invoke('sig:ice') }); } catch { /* segue com os de antes */ }
+      sig.send({ t: 'signal', data: { religar: true } });
+    },
+    onCaiu: () => { if (st.phase === 'active') { releaseAll(); $('#voltaOv').hidden = false; } },
+    onVoltou: () => { $('#voltaOv').hidden = true; lastTs = 0; toast('Conexão de volta', 'ok'); },
+    onDesistiu: () => (st.phase === 'active' ? ended('Conexão perdida', 'A rede entre os computadores caiu e não voltou.') : ended('A conexão falhou', 'Não foi possível ligar os dois computadores. Confira a internet dos dois lados.')),
+  });
 }
 
 function sendMeta(m) { if (chMeta && chMeta.readyState === 'open') chMeta.send(JSON.stringify(m)); }
@@ -386,6 +395,9 @@ function onMeta(m) {
     case 'display':
       st.current = m.current;
       st.displays = m.displays || st.displays;
+      break;
+    case 'rede':
+      st.rede = Math.max(0, Math.min(NOMES.length - 1, Number(m.nivel) || 0));
       break;
     case 'chat':
       addMsg(String(m.text || ''), 'them');
@@ -701,6 +713,8 @@ async function updateStats() {
     if (!fps) fps = Math.round(((inb.framesDecoded - lastFrames) * 1000) / (inb.timestamp - lastTs));
   }
   lastBytes = inb.bytesReceived; lastTs = inb.timestamp; lastFrames = inb.framesDecoded;
+  const ms = pedirFolga(inb.freezeCount || 0);
+  if (ms !== folgaAtual) { folgaAtual = ms; pc?.getReceivers().forEach((x) => lowLatency(x, ms)); }
   const relay = local?.candidateType === 'relay' || remoteC?.candidateType === 'relay';
   if (relay && !relayWarned && pair) {
     relayWarned = true;
@@ -716,13 +730,15 @@ async function updateStats() {
     ['Rota', pair ? (relay ? 'via TURN' : 'direta P2P') : '-'],
     ['Áudio', audio ? 'recebendo' : 'sem áudio'],
     ['Qualidade', QUALITY[st.quality].label],
+    ['Imagem agora', NOMES[st.rede || 0]],
+    ['Congelou', `${inb.freezeCount || 0} vez(es)`],
   ];
   $('#statsOv').innerHTML = rows.map(([k, v]) => `<span>${k}</span><span>${esc(v)}</span>`).join('');
 }
 
 // ------------------------------------------------------------------ encerrar
 function cleanup() {
-  clearInterval(statsInt);
+  clearInterval(statsInt); vigia?.parar(); $('#voltaOv').hidden = true;
   if (recorder) stopRecording();
   releaseAll();
   try { pc?.close(); } catch { /* ignore */ }

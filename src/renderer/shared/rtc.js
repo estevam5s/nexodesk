@@ -8,6 +8,45 @@ export async function createPeer() {
   return new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
 }
 
+/** Tempo para a rede voltar antes de encerrar a sessão, e intervalo entre as tentativas. */
+export const PRAZO_VOLTAR = 90_000;
+const TENTATIVA = 5_000;
+
+/**
+ * Vigia a conexão e tenta religar quando ela cai (troca de Wi-Fi, 4G, VPN, roteador reiniciado).
+ * A sessão, os canais e a criptografia continuam os mesmos: só o caminho pela rede é refeito.
+ *  - religar(): uma tentativa. Quem é acessado refaz a oferta; quem acessa pede que o outro refaça.
+ *  - onCaiu / onVoltou: avisos para a tela.  - onDesistiu: passou do prazo.
+ */
+export function vigiar(pc, { religar, onCaiu, onVoltou, onDesistiu, prazo = PRAZO_VOLTAR }) {
+  let desde = 0; let laco = null; let espera = null; let ligou = false;
+  const parar = () => { clearInterval(laco); clearTimeout(espera); laco = null; espera = null; };
+  const caiu = () => {
+    if (laco) return;
+    desde = Date.now();
+    onCaiu();
+    const tenta = () => {
+      if (pc.connectionState === 'closed') return parar();
+      if (Date.now() - desde > prazo) { parar(); onDesistiu(); return; }
+      Promise.resolve(religar()).catch((e) => console.warn('religar', e));
+    };
+    laco = setInterval(tenta, TENTATIVA);
+    tenta();
+  };
+  const ver = () => {
+    const s = pc.connectionState;
+    if (s === 'connected') {
+      const voltou = !!laco;
+      parar(); ligou = true;
+      if (voltou) onVoltou();
+    } else if (s === 'failed') { clearTimeout(espera); espera = null; caiu(); } // também na primeira ligação: vale tentar outro caminho
+    else if (s === 'disconnected' && ligou && !laco && !espera) espera = setTimeout(() => { espera = null; if (pc.connectionState !== 'connected') caiu(); }, 1500);
+    else if (s === 'closed') parar();
+  };
+  pc.addEventListener('connectionstatechange', ver);
+  return { parar, caido: () => !!laco };
+}
+
 /**
  * Ordem de codecs pensada para aceleração por hardware:
  * H.265 (no WebRTC do Chromium só existe com hardware), H.264 High (até 4K a 60 q/s),
@@ -200,18 +239,18 @@ export function blobSource(file) {
 
 /**
  * Modos de qualidade. maxWidth limita a largura transmitida (telas Retina/4K ficam enormes);
- * startKbps/minKbps evitam que a imagem comece borrada enquanto o WebRTC mede a rede.
+ * startKbps evita que a imagem comece borrada enquanto o WebRTC mede a rede. minKbps é baixo de propósito:
+ * um mínimo alto entope a rede fraca, e o que entope trava.
  */
 export const QUALITY = {
-  quality: { label: 'Melhor qualidade', maxBitrate: 20_000_000, startKbps: 8000, minKbps: 2500, maxFramerate: 60, maxWidth: 3840, hint: 'detail', degradation: 'balanced' },
-  balanced: { label: 'Equilibrado', maxBitrate: 12_000_000, startKbps: 6000, minKbps: 1500, maxFramerate: 60, maxWidth: 2560, hint: 'detail', degradation: 'balanced' },
-  speed: { label: 'Melhor velocidade', maxBitrate: 6_000_000, startKbps: 3000, minKbps: 800, maxFramerate: 60, maxWidth: 1920, hint: 'motion', degradation: 'maintain-framerate' },
+  quality: { label: 'Melhor qualidade', maxBitrate: 30_000_000, startKbps: 8000, minKbps: 300, maxFramerate: 60, maxWidth: 3840, hint: 'detail', degradation: 'maintain-resolution' },
+  balanced: { label: 'Equilibrado', maxBitrate: 12_000_000, startKbps: 6000, minKbps: 300, maxFramerate: 60, maxWidth: 2560, hint: 'detail', degradation: 'balanced' },
+  speed: { label: 'Melhor velocidade', maxBitrate: 6_000_000, startKbps: 3000, minKbps: 200, maxFramerate: 60, maxWidth: 1920, hint: 'motion', degradation: 'maintain-framerate' },
 };
 
 /** Fator de redução para que a largura transmitida não passe do limite do modo. */
-export function scaleFor(mode, width) {
-  const q = QUALITY[mode] || QUALITY.balanced;
-  return Math.max(1, (width || 0) / q.maxWidth);
+export function scaleFor(mode, width, maxWidth = (QUALITY[mode] || QUALITY.balanced).maxWidth) {
+  return Math.max(1, (width || 0) / maxWidth);
 }
 
 /** Acrescenta taxas inicial/mínima/máxima aos codecs de vídeo do SDP (parâmetros do Chromium). */
@@ -239,7 +278,23 @@ export function tuneSdp(sdp, mode) {
 }
 
 /** Recepção com o menor atraso possível (sem buffer extra de reprodução). */
-export function lowLatency(receiver) {
-  try { receiver.playoutDelayHint = 0; } catch { /* sem suporte */ }
-  try { receiver.jitterBufferTarget = 0; } catch { /* sem suporte */ }
+export function lowLatency(receiver, ms = 0) {
+  try { receiver.playoutDelayHint = ms / 1000; } catch { /* sem suporte */ }
+  try { receiver.jitterBufferTarget = ms; } catch { /* sem suporte */ }
+}
+
+/**
+ * Folga na recepção: começa em zero. Se a imagem congelar duas vezes em 10 s, guarda 40 ms a mais
+ * (até 120), o bastante para o reenvio chegar a tempo. Depois de 30 s lisos, devolve a folga.
+ */
+export function folga() {
+  let ms = 0; let ultimo = 0; let marcas = []; let liso = 0;
+  return (congelou, agora = Date.now()) => {
+    const novos = Math.max(0, congelou - ultimo); ultimo = congelou;
+    for (let i = 0; i < novos; i++) marcas.push(agora);
+    marcas = marcas.filter((t) => agora - t < 10_000);
+    if (novos) liso = agora;
+    if (marcas.length >= 2 && ms < 120) { ms += 40; marcas = []; } else if (ms && agora - liso > 30_000) { ms -= 40; liso = agora; }
+    return ms;
+  };
 }

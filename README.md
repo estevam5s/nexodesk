@@ -172,6 +172,7 @@ npm run dist:mac   # zip e dmg do macOS (arm64 e x64)
 
 1. Troque `TURN_SECRET` (e `--static-auth-secret`) por um valor longo e aleatório, igual nos dois serviços.
 2. Ponha o seu domínio em `TURN_URLS` e em `--realm`.
+   Para redes que só liberam a 443, acrescente `turns:SEU_NOME:443?transport=tcp` e aponte esse nome, com TLS, para a porta 3478 do coturn.
 3. Libere `3478/tcp+udp` e `49160-49200/udp`, e publique a porta 8787 atrás de HTTPS (EasyPanel, Traefik, Caddy).
 4. Nos apps, use `wss://seu-dominio`.
 
@@ -180,6 +181,7 @@ npm run dist:mac   # zip e dmg do macOS (arm64 e x64)
 | `PORT` | Porta do WebSocket (padrão 8787) |
 | `DATA_DIR` | Onde os IDs ficam gravados |
 | `STUN_URLS` / `TURN_URLS` | Servidores ICE entregues aos apps, separados por vírgula |
+| `VOLTA_MS` | Tempo que uma sessão aceita espera quem caiu do servidor voltar (padrão 90000) |
 | `TURN_SECRET` / `TURN_TTL` | Segredo compartilhado com o coturn e validade da credencial |
 
 ## Limitações conhecidas

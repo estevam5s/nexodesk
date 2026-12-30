@@ -115,3 +115,11 @@ video { width: 100%; height: 100%; object-fit: contain; display: block; backgrou
 .xfer button { border: 0; background: none; color: #57d0a6; text-decoration: underline; padding: 0; font-size: 12px; }
 
 .toast { background: #2a3133; border: 1px solid #3a4345; }
+
+/* rede caiu: a última imagem fica na tela, com o aviso por cima, até a conexão voltar */
+.volta-ov { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: #1f2426; color: #e8ecea; font-size: 13px; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); pointer-events: none; }
+.volta-ov[hidden] { display: none; }
+.volta-ov span { color: #a9b2af; }
+.volta-ov i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #4b5552; border-top-color: #e8ecea; animation: volta-gira .8s linear infinite; }
+@keyframes volta-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .volta-ov i { animation: none; } }
