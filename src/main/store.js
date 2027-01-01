@@ -41,7 +41,8 @@ function defaults() {
     savedKeys: {},       // id -> { salt, key(cifrada) } senha lembrada (derivada, nunca o texto)
     dismissedCards: [],
     view: 'grid',
-    quality: 'balanced',
+    quality: 'quality',
+    qualidadeNova: true,
   };
 }
 
@@ -52,6 +53,8 @@ class Store {
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       this.data = { ...this.data, ...raw };
+      // Até a 1.1 o padrão era "equilibrado", que borrava o texto. Passa uma vez para alta qualidade; o que for escolhido depois fica.
+      if (!raw.qualidadeNova && raw.quality === 'balanced') this.data.quality = 'quality';
       this.data.unattended = { ...defaults().unattended, ...(raw.unattended || {}) };
       this.data.defaultPerms = { ...DEFAULT_PERMS, ...(raw.defaultPerms || {}) };
     } catch { /* primeira execução */ }

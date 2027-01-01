@@ -17,7 +17,7 @@ const st = {
   perms: {},
   host: { name: '', os: '' },
   displays: [], current: null,
-  quality: 'balanced',
+  quality: 'quality',
   fit: true,
   clipSync: true,
   swapMods: false,
@@ -246,7 +246,7 @@ $('#overlay').addEventListener('click', (e) => {
 // ------------------------------------------------------------------ fluxo de conexão
 async function boot() {
   info = await nexo.invoke('app:info');
-  st.quality = info.me.quality || 'balanced';
+  st.quality = info.me.quality || 'quality';
   renderPeerTab(); renderTools(); renderOverlay();
   const status = await nexo.invoke('sig:status');
   if (status === 'online') request();

@@ -48,10 +48,9 @@ export function vigiar(pc, { religar, onCaiu, onVoltou, onDesistiu, prazo = PRAZ
 }
 
 /**
- * Ordem de codecs pensada para aceleração por hardware:
- * H.265 (no WebRTC do Chromium só existe com hardware), H.264 High (até 4K a 60 q/s),
- * H.264 Constrained Baseline, VP9, AV1 e VP8. Se o outro lado não suportar um, a negociação
- * escolhe o próximo que os dois tenham.
+ * Ordem de codecs para tela de computador. O AV1 tem ferramentas próprias para texto e janelas: na medição de 01/01/2027
+ * ele empatou com o H.265 em rede boa e ganhou de todos em rede fraca (28,6 dB contra 22,7 a 1 Mbit/s). Depois vêm os que
+ * costumam ter aceleração da placa. Se o processador não der conta, o envio troca sozinho (ver codecMaisLeve).
  */
 export function preferCodecs(transceiver) {
   try {
@@ -61,16 +60,16 @@ export function preferCodecs(transceiver) {
       const m = c.mimeType.toLowerCase();
       const f = c.sdpFmtpLine || '';
       const pm1 = !f.includes('packetization-mode=0');
-      if (m === 'video/h265') return 0;
+      if (m === 'video/av1') return 0;
+      if (m === 'video/h265') return 1;
       if (m === 'video/h264') {
         if (!pm1) return 20;
-        if (/profile-level-id=64/i.test(f)) return 1;
-        if (/profile-level-id=42e0/i.test(f)) return 2;
+        if (/profile-level-id=64/i.test(f)) return 2;
         if (/profile-level-id=4d/i.test(f)) return 3;
-        return 4;
+        if (/profile-level-id=42e0/i.test(f)) return 4;
+        return 5;
       }
-      if (m === 'video/vp9') return 5;
-      if (m === 'video/av1') return 6;
+      if (m === 'video/vp9') return 6;
       if (m === 'video/vp8') return 7;
       return 30; // rtx, red, ulpfec
     };
@@ -243,8 +242,8 @@ export function blobSource(file) {
  * um mínimo alto entope a rede fraca, e o que entope trava.
  */
 export const QUALITY = {
-  quality: { label: 'Melhor qualidade', maxBitrate: 30_000_000, startKbps: 8000, minKbps: 300, maxFramerate: 60, maxWidth: 3840, hint: 'detail', degradation: 'maintain-resolution' },
-  balanced: { label: 'Equilibrado', maxBitrate: 12_000_000, startKbps: 6000, minKbps: 300, maxFramerate: 60, maxWidth: 2560, hint: 'detail', degradation: 'balanced' },
+  quality: { label: 'Alta qualidade', maxBitrate: 40_000_000, startKbps: 10000, minKbps: 300, maxFramerate: 60, maxWidth: 5120, hint: 'detail', degradation: 'maintain-resolution' },
+  balanced: { label: 'Equilibrado', maxBitrate: 15_000_000, startKbps: 6000, minKbps: 300, maxFramerate: 60, maxWidth: 3840, hint: 'detail', degradation: 'maintain-resolution' },
   speed: { label: 'Melhor velocidade', maxBitrate: 6_000_000, startKbps: 3000, minKbps: 200, maxFramerate: 60, maxWidth: 1920, hint: 'motion', degradation: 'maintain-framerate' },
 };
 

@@ -40,7 +40,7 @@ const jsonLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
   license: 'https://opensource.org/licenses/MIT',
   downloadUrl: `${SITE.url}/download`,
-  softwareVersion: '1.1.0',
+  softwareVersion: '1.2.0',
   url: SITE.url,
 };
 

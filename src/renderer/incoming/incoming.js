@@ -2,7 +2,7 @@
 import { icon, logo, osIcon, osLabel } from '../shared/icons.js';
 import { $, $$, esc, fmtId, fmtBytes, fmtDuration, PERMS, switchHtml, nexo } from '../shared/util.js';
 import { createPeer, preferCodecs, signaling, wireIce, FileChannel, pathSource, QUALITY, scaleFor, tuneSdp, vigiar } from '../shared/rtc.js';
-import { nivelInicial, proximo, limites, NOMES } from '../shared/adapta.js';
+import { nivelInicial, proximo, limites, codecMaisLeve, processadorNoLimite, NOMES } from '../shared/adapta.js';
 
 const q = new URLSearchParams(location.search);
 const sid = q.get('sid');
@@ -20,11 +20,12 @@ let phase = 'request';
 let pc = null; let wire = null; let stream = null; let videoSender = null; let audioTrack = null;
 let chInput = null; let chPointer = null; let chMeta = null; let files = null;
 let sources = []; let current = null;
-let quality = 'balanced';
+let quality = 'quality';
 let rede = nivelInicial(); let vigia = null;
 let startedAt = 0; let timerInt = null; let statsInt = null;
 let unread = 0;
 let lastBytes = 0; let lastTs = 0;
+let lastEnc = 0; let lastFrames = 0; let pesado = 0;
 
 const sig = signaling(sid, onSig);
 
@@ -154,7 +155,7 @@ async function capture(src, withAudio) {
   const video = {
     mandatory: {
       chromeMediaSource: 'desktop', chromeMediaSourceId: src.sourceId,
-      maxWidth: Math.min(src.width, 3840), maxHeight: Math.min(src.height, 2160), maxFrameRate: 60,
+      maxWidth: Math.min(src.width, 5120), maxHeight: Math.min(src.height, 2880), maxFrameRate: 60,
     },
   };
   if (withAudio) {
@@ -350,8 +351,8 @@ async function applyQuality(mode) {
   if (!videoSender) return;
   const q2 = QUALITY[mode];
   const lim = limites(mode, rede.nivel, q2.maxWidth);
-  // Com a rede apertada, seguir em movimento vale mais que a nitidez perfeita: a dica de detalhe pararia a imagem.
-  const aperto = rede.nivel >= 2 && mode !== 'quality';
+  // No modo de velocidade, seguir em movimento vale mais que a nitidez. Nos outros, a tela fica sempre no tamanho inteiro.
+  const aperto = rede.nivel >= 2 && mode === 'speed';
   if (videoSender.track) videoSender.track.contentHint = aperto ? 'motion' : q2.hint;
   try {
     const p = videoSender.getParameters();
@@ -364,6 +365,18 @@ async function applyQuality(mode) {
     p.degradationPreference = aperto ? 'balanced' : q2.degradation;
     await videoSender.setParameters(p);
   } catch (e) { console.warn('qualidade', e); }
+}
+
+/** Troca o codec no meio da sessão, sem renegociar. Os codecs possíveis são os que os dois lados já combinaram. */
+async function trocarCodec(atual) {
+  try {
+    const p = videoSender.getParameters();
+    const novo = codecMaisLeve(atual, p.codecs || []);
+    if (!novo || !p.encodings?.length) return false;
+    p.encodings[0].codec = novo;
+    await videoSender.setParameters(p);
+    return true;
+  } catch (e) { console.warn('codec', e); return false; }
 }
 
 async function updateStats() {
@@ -380,9 +393,15 @@ async function updateStats() {
   if (out) {
     if (lastTs) kbps = ((out.bytesSent - lastBytes) * 8) / (out.timestamp - lastTs);
     lastBytes = out.bytesSent; lastTs = out.timestamp;
-    if (!vigia?.caido()) {
+    const quadros = out.framesEncoded - lastFrames;
+    const ms = quadros > 0 ? ((out.totalEncodeTime - lastEnc) * 1000) / quadros : 0;
+    lastEnc = out.totalEncodeTime; lastFrames = out.framesEncoded;
+    const cpu = out.qualityLimitationReason === 'cpu' || (/av1|vp9/i.test(codec) && processadorNoLimite(ms, limites(quality, rede.nivel, 1920).fps)); // na placa o tempo por quadro inclui a fila
+    pesado = cpu ? pesado + 1 : 0;
+    // Antes de tirar quadros, tenta um codec que a placa de vídeo faça.
+    if (pesado >= 2 && await trocarCodec(codec)) { pesado = 0; rede = nivelInicial(); } else if (!vigia?.caido()) {
       const antes = rede.nivel;
-      rede = proximo(rede, { limite: out.qualityLimitationReason || 'none', kbps: Math.max(pair?.availableOutgoingBitrate || 0, out.targetBitrate || 0) / 1000 });
+      rede = proximo(rede, { limite: cpu ? 'cpu' : out.qualityLimitationReason || 'none', kbps: Math.max(pair?.availableOutgoingBitrate || 0, out.targetBitrate || 0) / 1000 });
       if (rede.nivel !== antes) { applyQuality(quality); sendMeta({ type: 'rede', nivel: rede.nivel }); }
     }
   }

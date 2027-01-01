@@ -9,6 +9,18 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
+    v: '1.2.0',
+    date: '1º de janeiro de 2027',
+    groups: [
+      ['Imagem', [
+        'A tela chega no tamanho inteiro. Antes, quando a rede apertava, ela era encolhida e o texto ficava borrado. Agora, com rede fraca, caem os quadros por segundo e o texto continua nítido.',
+        'Codec AV1, que tem ferramentas próprias para texto e janelas. Em teste com 1 Mbit/s, ele foi o que mais preservou a nitidez entre os quatro medidos.',
+        'Se o processador não acompanhar, a sessão troca sozinha para um codec feito pela placa de vídeo, sem cair.',
+        'Alta qualidade passa a ser o padrão, com até 40 Mbit/s e telas de até 5120 pixels de largura. O modo Melhor velocidade continua no menu.',
+      ]],
+    ] as [string, string[]][],
+  },
+  {
     v: '1.1.0',
     date: '29 de dezembro de 2026',
     groups: [

@@ -17,10 +17,10 @@ test('rede boa fica na imagem completa', async () => {
 
 test('uma medida ruim sozinha não muda nada; duas seguidas, sim', async () => {
   const A = await carregar();
-  const e = A.proximo(A.nivelInicial(), { limite: 'bandwidth', kbps: 2500 });
+  const e = A.proximo(A.nivelInicial(), { limite: 'bandwidth', kbps: 1500 });
   assert.equal(e.nivel, 0);
   assert.equal(A.proximo(e, { limite: 'none', kbps: 2500 }).nivel, 0);
-  assert.equal(A.proximo(e, { limite: 'bandwidth', kbps: 2500 }).nivel, 2);
+  assert.equal(A.proximo(e, { limite: 'bandwidth', kbps: 1500 }).nivel, 2);
 });
 
 test('rede fraca chega ao nível mínimo e volta ao completo quando melhora', async () => {
@@ -40,11 +40,22 @@ test('subida que não se sustenta passa a esperar mais', async () => {
   assert.ok(trocas < 24, `${trocas} trocas em 10 minutos`);
 });
 
-test('modo de qualidade perde quadros antes de perder nitidez', async () => {
+test('só o modo de velocidade encolhe a tela', async () => {
   const A = await carregar();
+  for (const modo of ['quality', 'balanced']) for (let n = 0; n < 5; n++) assert.equal(A.limites(modo, n, 3024).largura, 3024);
   assert.deepEqual(A.limites('quality', 2, 3840), { largura: 3840, fps: 30 });
-  assert.equal(A.limites('balanced', 2, 2560).fps, 45);
+  assert.equal(A.limites('balanced', 4, 2560).fps, 10);
   assert.equal(A.limites('speed', 4, 1920).largura, 960);
+});
+
+test('processador no limite troca para um codec da placa, e só uma vez', async () => {
+  const A = await carregar();
+  const c = [{ mimeType: 'video/AV1' }, { mimeType: 'video/H264', sdpFmtpLine: 'packetization-mode=1;profile-level-id=42e01f' }, { mimeType: 'video/H264', sdpFmtpLine: 'packetization-mode=1;profile-level-id=640034' }];
+  assert.equal(A.codecMaisLeve('AV1', c).sdpFmtpLine, c[2].sdpFmtpLine);
+  assert.equal(A.codecMaisLeve('AV1', [{ mimeType: 'video/H265' }, ...c]).mimeType, 'video/H265');
+  assert.equal(A.codecMaisLeve('H265', c), null);
+  assert.equal(A.codecMaisLeve('AV1', [{ mimeType: 'video/AV1' }]), null);
+  assert.ok(A.processadorNoLimite(15, 60)); assert.ok(!A.processadorNoLimite(8, 60)); assert.ok(!A.processadorNoLimite(0, 60));
 });
 
 test('a folga cresce quando a imagem congela e some quando fica lisa', () => {
