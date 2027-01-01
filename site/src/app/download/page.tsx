@@ -4,7 +4,7 @@ import { IconAlert, IconDownload, IconInfo, IconMac, IconWindows } from '@/compo
 import { fmtDate, getRelease, mb, pick } from '@/lib/release';
 import { SITE } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Download grátis para Windows e macOS',

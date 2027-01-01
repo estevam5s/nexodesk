@@ -10,7 +10,7 @@ import { FAQ } from '@/lib/faq';
 import { getRelease, mb, pick } from '@/lib/release';
 import { SITE } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export default async function Home() {
   const release = await getRelease();
